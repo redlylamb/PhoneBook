@@ -20,8 +20,8 @@ namespace PhoneBook
         public MainWindow()
         {
             InitializeComponent();
-            //связка View с ViewModel
-            DataContext = new MainViewModel();
+            ////связка View с ViewModel
+            //DataContext = new MainViewModel();
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using PhoneBook.Models;
+using PhoneBook.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using PhoneBook.Services;
 
 namespace PhoneBook.ViewModels
 {
@@ -15,6 +17,7 @@ namespace PhoneBook.ViewModels
         public ObservableCollection<Contact> Contacts { get; }
 
         private string _name = string.Empty;
+        private readonly IDialogService _dialogService;
         public string Name
         {
             get => _name;
@@ -39,8 +42,10 @@ namespace PhoneBook.ViewModels
         public ICommand AddCommand { get; }
         public ICommand DeleteCommand { get; }
 
-        public MainViewModel()
+        public MainViewModel(IDialogService dialogService)
         {
+
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             Contacts = new ObservableCollection<Contact>();
             AddCommand = new RelayCommand(AddContact, CanAddContact);
 
@@ -53,6 +58,13 @@ namespace PhoneBook.ViewModels
 
         private void AddContact()
         {
+            //проверка на дубликат по номеру телефона
+            if (Contacts.Any(c => c.Phone == Phone.Trim()))
+            {
+                _dialogService.ShowWarning("Контакт с таким номером уже существует!");
+                //прерываем выполнение
+                return;
+            }
             var contact = new Contact(Name.Trim(), Phone.Trim());
             Contacts.Add(contact);
 
@@ -74,9 +86,14 @@ namespace PhoneBook.ViewModels
 
         private void DeleteContact(object? param)
         {
-            //param - это SelectedContact из DataGrid (передаётся через CommandParameter)
             if (param is Contact contact)
-                Contacts.Remove(contact);
+            {
+                if (_dialogService.ShowConfirmation($"Удалить контакт \"{contact.Name}\"?"))
+                {
+                    Contacts.Remove(contact);
+                    _dialogService.ShowInfo($"Контакт \"{contact.Name}\" удалён.");
+                }
+            }
         }
 
         private bool CanDeleteContact(object? param)
