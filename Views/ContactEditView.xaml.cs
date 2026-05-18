@@ -1,5 +1,8 @@
-﻿using PhoneBook.ViewModels;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -7,21 +10,18 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
 using System.Windows.Shapes;
 
-namespace PhoneBook
+namespace PhoneBook.Views
 {
     /// <summary>
-    /// Interaction logic for MainWindow.xaml
+    /// Логика взаимодействия для ContactEditView.xaml
     /// </summary>
-    public partial class MainWindow : Window
+    public partial class ContactEditView : UserControl
     {
-        public MainWindow()
+        public ContactEditView()
         {
             InitializeComponent();
-            //связка View с ViewModel
-            DataContext = new MainViewModel();
         }
     }
 }

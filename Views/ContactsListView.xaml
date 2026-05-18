@@ -1,11 +1,6 @@
-﻿<Window x:Class="PhoneBook.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:PhoneBook"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="600" Width="800">
+﻿<UserControl x:Class="PhoneBook.Views.ContactsListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -14,7 +9,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!--ввод имени, привязка к свойству Name в ViewModel -->
+        <!--поле ввода имени, привязка к свойству Name в ViewModel -->
         <TextBox Grid.Row="0" Margin="0,5" 
                  Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" 
                  ToolTip="Имя контакта"/>
@@ -23,16 +18,21 @@
         <TextBox Grid.Row="1" Margin="0,5" 
                  Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" 
                  ToolTip="Телефон (например, +79991234567 или 9991234567)"/>
-        <!--кнопки-->
+
+        <!--панель с кнопками-->
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10">
             <Button Content="Добавить" Width="100" Margin="0,0,10,0"
                     Command="{Binding AddCommand}"/>
-            <Button Content="Удалить" Width="100"
+            <Button Content="Удалить" Width="100" Margin="0,0,10,0"
                     Command="{Binding DeleteCommand}"
+                    CommandParameter="{Binding SelectedItem, ElementName=ContactsGrid}"/>
+            <!--новая кнопка редактирования-->
+            <Button Content="Редактировать" Width="100"
+                    Command="{Binding EditContactCommand}"
                     CommandParameter="{Binding SelectedItem, ElementName=ContactsGrid}"/>
         </StackPanel>
 
-        <!-- таблица контактов -->
+        <!--таблица контактов-->
         <DataGrid x:Name="ContactsGrid" Grid.Row="3" 
                   AutoGenerateColumns="False" IsReadOnly="True"
                   ItemsSource="{Binding Contacts}"
@@ -43,4 +43,4 @@
             </DataGrid.Columns>
         </DataGrid>
     </Grid>
-</Window>
+</UserControl>
