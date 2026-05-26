@@ -1,31 +1,31 @@
 ﻿using PhoneBook.Models;
 using PhoneBook.Services;
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Input;
-using PhoneBook.Services;
 
 namespace PhoneBook.ViewModels
 {
     public class MainViewModel : ObservableObject
     {
-        //коллекция, которая автоматически обновляет пользовательский интерфейс (ui) при добавлении/удалении элементов
+        private readonly IDialogService _dialogService;
+
+        private readonly LabContext _context;
+
+        //коллекция контактов
         public ObservableCollection<Contact> Contacts { get; }
 
         private string _name = string.Empty;
-        private readonly IDialogService _dialogService;
+
         public string Name
         {
             get => _name;
-            //уведомление view, обновление CanExecute команд
-            set => Set(ref _name, value); 
+            set => Set(ref _name, value);
         }
 
         private string _phone = string.Empty;
+
         public string Phone
         {
             get => _phone;
@@ -33,6 +33,7 @@ namespace PhoneBook.ViewModels
         }
 
         private Contact? _selectedContact;
+
         public Contact? SelectedContact
         {
             get => _selectedContact;
@@ -40,47 +41,89 @@ namespace PhoneBook.ViewModels
         }
 
         public ICommand AddCommand { get; }
+
         public ICommand DeleteCommand { get; }
 
-        public MainViewModel(IDialogService dialogService)
+        public MainViewModel(
+            IDialogService dialogService,
+            LabContext context)
         {
+            _dialogService = dialogService
+                ?? throw new ArgumentNullException(nameof(dialogService));
 
-            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
-            Contacts = new ObservableCollection<Contact>();
-            AddCommand = new RelayCommand(AddContact, CanAddContact);
+            _context = context;
 
-            //удаление с параметром (получает SelectedContact из View через CommandParameter)
+            // загрузка контактов из БД
+            Contacts = new ObservableCollection<Contact>(
+                _context.Contacts.ToList());
+
+            AddCommand = new RelayCommand(
+                AddContact,
+                CanAddContact);
+
             DeleteCommand = new RelayCommand<Contact>(
                 execute: (param) => DeleteContact(param),
-                canExecute: (param) => CanDeleteContact(param)
-            );
+                canExecute: (param) => CanDeleteContact(param));
         }
 
         private void AddContact()
         {
-            //проверка на дубликат по номеру телефона
+            // проверка на дубликат
             if (Contacts.Any(c => c.Phone == Phone.Trim()))
             {
-                _dialogService.ShowWarning("Контакт с таким номером уже существует!");
-                //прерываем выполнение
+                _dialogService.ShowWarning(
+                    "Контакт с таким номером уже существует!");
+
                 return;
             }
-            var contact = new Contact(Name.Trim(), Phone.Trim());
-            Contacts.Add(contact);
 
-            Name = string.Empty;
-            Phone = string.Empty;
+            var contact = new Contact
+            {
+                Name = Name.Trim(),
+                Phone = Phone.Trim()
+            };
+            try
+            {
+                // добавление в БД
+                _context.Contacts.Add(contact);
+
+                _context.SaveChanges();
+
+                // добавление в UI
+                Contacts.Add(contact);
+
+                Name = string.Empty;
+
+                Phone = string.Empty;
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowError($"Не получилось( {ex.Message}");
+            }
+            
         }
 
         private bool CanAddContact()
         {
-            //проверка
-            if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Phone))
+            if (string.IsNullOrWhiteSpace(Name) ||
+                string.IsNullOrWhiteSpace(Phone))
+            {
                 return false;
-            //статический метод валидации (можно вынести логику)
-            string cleaned = Phone.Trim().Replace(" ", "").Replace("-", "");
-            bool validPhone = (cleaned.StartsWith("+7") && cleaned.Length == 12 && long.TryParse(cleaned.Substring(1), out _))
-                              || (cleaned.Length == 10 && long.TryParse(cleaned, out _));
+            }
+
+            string cleaned = Phone
+                .Trim()
+                .Replace(" ", "")
+                .Replace("-", "");
+
+            bool validPhone =
+                (cleaned.StartsWith("+7") &&
+                 cleaned.Length == 12 &&
+                 long.TryParse(cleaned.Substring(1), out _))
+                ||
+                (cleaned.Length == 10 &&
+                 long.TryParse(cleaned, out _));
+
             return validPhone;
         }
 
@@ -88,10 +131,19 @@ namespace PhoneBook.ViewModels
         {
             if (param is Contact contact)
             {
-                if (_dialogService.ShowConfirmation($"Удалить контакт \"{contact.Name}\"?"))
+                if (_dialogService.ShowConfirmation(
+                    $"Удалить контакт \"{contact.Name}\"?"))
                 {
+                    // удаление из БД
+                    _context.Contacts.Remove(contact);
+
+                    _context.SaveChanges();
+
+                    // удаление из UI
                     Contacts.Remove(contact);
-                    _dialogService.ShowInfo($"Контакт \"{contact.Name}\" удалён.");
+
+                    _dialogService.ShowInfo(
+                        $"Контакт \"{contact.Name}\" удалён.");
                 }
             }
         }

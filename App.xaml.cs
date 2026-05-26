@@ -1,33 +1,30 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PhoneBook.Models;
 using PhoneBook.Services;
 using PhoneBook.ViewModels;
-using System.Configuration;
-using System.Data;
 using System.Windows;
 
 namespace PhoneBook
 {
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
     public partial class App : Application
     {
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
-            //коллекциz для регистрации сервисов
             var services = new ServiceCollection();
 
-            //регистрация сервисов с указанием времени жизни (lifetime)
-            //IDialogService как Singleton, потому что он не хранит состояние пользователя и должен быть единственным на всё приложение
+            var connectionString =
+                @"Server=REDLYLAMB\REDLYLAMB;Database=lab;Trusted_Connection=True;TrustServerCertificate=True;";
+
+            services.AddDbContext<LabContext>(options =>
+                options.UseSqlServer(connectionString));
+
             services.AddSingleton<IDialogService, DialogService>();
 
-            //ViewModel как Transient, потому что в будущем при навигации будут нужны новые экземпляры (каждый раз новый объект)
             services.AddTransient<MainViewModel>();
 
-            //главное окно как Singleton с явной установкой DataContext
-            //лямбда-выражение sp получает провайдер сервисов и создаёт окно, внедряя в DataContext экземпляр MainViewModel из контейнера
             services.AddSingleton<MainWindow>(sp =>
             {
                 var window = new MainWindow();
@@ -35,13 +32,30 @@ namespace PhoneBook
                 return window;
             });
 
-            //контейнер
             var serviceProvider = services.BuildServiceProvider();
 
-            //главное окно через DI и показываем его
+            using (var scope = serviceProvider.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LabContext>();
+
+                if (!db.Database.CanConnect())
+                {
+                    MessageBox.Show(
+                        "Не удалось подключиться к базе данных.",
+                        "Ошибка",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    Shutdown();
+                    return;
+                }
+
+                MessageBox.Show("Подключение к базе данных успешно!");
+            }
+
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+
             mainWindow.Show();
         }
     }
-
 }
