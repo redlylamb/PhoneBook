@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PhoneBook.Models;
 using PhoneBook.Services;
 using PhoneBook.ViewModels;
+using System;
 using System.Windows;
 
 namespace PhoneBook
@@ -21,14 +22,25 @@ namespace PhoneBook
             services.AddDbContext<LabContext>(options =>
                 options.UseSqlServer(connectionString));
 
+            // services
             services.AddSingleton<IDialogService, DialogService>();
 
-            services.AddTransient<MainViewModel>();
+            services.AddSingleton<INavigationService, NavigationService>();
 
+            // viewmodels
+            services.AddTransient<ContactsListViewModel>();
+            services.AddTransient<ContactEditViewModel>();
+            services.AddTransient<AboutViewModel>();
+            services.AddTransient<MainWindowViewModel>();
+
+            // window
             services.AddSingleton<MainWindow>(sp =>
             {
                 var window = new MainWindow();
-                window.DataContext = sp.GetRequiredService<MainViewModel>();
+
+                window.DataContext =
+                    sp.GetRequiredService<MainWindowViewModel>();
+
                 return window;
             });
 
@@ -49,11 +61,10 @@ namespace PhoneBook
                     Shutdown();
                     return;
                 }
-
-                MessageBox.Show("Подключение к базе данных успешно!");
             }
 
-            var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+            var mainWindow =
+                serviceProvider.GetRequiredService<MainWindow>();
 
             mainWindow.Show();
         }
