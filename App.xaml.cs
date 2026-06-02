@@ -19,54 +19,35 @@ namespace PhoneBook
             var connectionString =
                 @"Server=REDLYLAMB\REDLYLAMB;Database=lab;Trusted_Connection=True;TrustServerCertificate=True;";
 
-            services.AddDbContext<LabContext>(options =>
+            // ГЛАВНОЕ ИЗМЕНЕНИЕ ЛР14
+            services.AddDbContextFactory<LabContext>(options =>
                 options.UseSqlServer(connectionString));
 
-            // services
             services.AddSingleton<IDialogService, DialogService>();
 
             services.AddSingleton<INavigationService, NavigationService>();
 
-            // viewmodels
+            services.AddSingleton<MainWindowViewModel>();
+
             services.AddTransient<ContactsListViewModel>();
             services.AddTransient<ContactEditViewModel>();
             services.AddTransient<AboutViewModel>();
-            services.AddTransient<MainWindowViewModel>();
 
-            // window
-            services.AddSingleton<MainWindow>(sp =>
-            {
-                var window = new MainWindow();
+            services.AddSingleton<MainWindow>();
 
-                window.DataContext =
-                    sp.GetRequiredService<MainWindowViewModel>();
+            var provider = services.BuildServiceProvider();
 
-                return window;
-            });
+            var navigation =
+                provider.GetRequiredService<INavigationService>();
 
-            var serviceProvider = services.BuildServiceProvider();
+            navigation.NavigateTo<ContactsListViewModel>();
 
-            using (var scope = serviceProvider.CreateScope())
-            {
-                var db = scope.ServiceProvider.GetRequiredService<LabContext>();
+            var window = provider.GetRequiredService<MainWindow>();
 
-                if (!db.Database.CanConnect())
-                {
-                    MessageBox.Show(
-                        "Не удалось подключиться к базе данных.",
-                        "Ошибка",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
+            window.DataContext =
+                provider.GetRequiredService<MainWindowViewModel>();
 
-                    Shutdown();
-                    return;
-                }
-            }
-
-            var mainWindow =
-                serviceProvider.GetRequiredService<MainWindow>();
-
-            mainWindow.Show();
+            window.Show();
         }
     }
 }

@@ -1,6 +1,7 @@
-﻿using System.Windows.Input;
+﻿using Microsoft.EntityFrameworkCore;
 using PhoneBook.Models;
 using PhoneBook.Services;
+using System.Windows.Input;
 
 namespace PhoneBook.ViewModels
 {
@@ -10,7 +11,8 @@ namespace PhoneBook.ViewModels
     {
         private readonly INavigationService _navigation;
 
-        private readonly LabContext _context;
+        // ЛР14
+        private readonly IDbContextFactory<LabContext> _contextFactory;
 
         private Contact _contact = null!;
 
@@ -35,40 +37,51 @@ namespace PhoneBook.ViewModels
         }
 
         public ICommand SaveCommand { get; }
-
         public ICommand CancelCommand { get; }
 
         public ContactEditViewModel(
             INavigationService navigation,
-            LabContext context)
+            IDbContextFactory<LabContext> contextFactory)
         {
             _navigation = navigation;
+            _contextFactory = contextFactory;
 
-            _context = context;
+            SaveCommand = new RelayCommand(SaveChanges);
 
-            SaveCommand = new RelayCommand(Save);
-
-            CancelCommand = new RelayCommand(
-                () => _navigation.NavigateTo<ContactsListViewModel>());
-        }
-
-        private void Save()
-        {
-            _context.SaveChanges();
-
-            _navigation.NavigateTo<ContactsListViewModel>();
+            CancelCommand = new RelayCommand(() =>
+                _navigation.NavigateTo<ContactsListViewModel>());
         }
 
         public void OnNavigatedTo(object? parameter)
         {
-            if (parameter is Contact c)
+            if (parameter is Contact contact)
             {
-                _contact = c;
-
-                OnPropertyChanged(nameof(EditName));
-
-                OnPropertyChanged(nameof(EditPhone));
+                _contact = contact;
             }
+        }
+
+        // ЛР14
+        private void SaveChanges()
+        {
+            using (var context =
+                   _contextFactory.CreateDbContext())
+            {
+                // Fetch
+                var contactToUpdate =
+                    context.Contacts.Find(_contact.Id);
+
+                if (contactToUpdate != null)
+                {
+                    // Modify
+                    contactToUpdate.Name = EditName;
+                    contactToUpdate.Phone = EditPhone;
+
+                    // Save
+                    context.SaveChanges();
+                }
+            }
+
+            _navigation.NavigateTo<ContactsListViewModel>();
         }
     }
 }

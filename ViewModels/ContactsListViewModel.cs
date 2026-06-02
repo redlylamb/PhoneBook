@@ -1,23 +1,23 @@
-﻿using System.Collections.ObjectModel;
-using System.Linq;
-using System.Windows.Input;
+﻿using Microsoft.EntityFrameworkCore;
 using PhoneBook.Models;
 using PhoneBook.Services;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows.Input;
 
 namespace PhoneBook.ViewModels
 {
     public class ContactsListViewModel : ObservableObject
     {
         private readonly IDialogService _dialogService;
-
         private readonly INavigationService _navigation;
 
-        private readonly LabContext _context;
+        // ЛР14
+        private readonly IDbContextFactory<LabContext> _contextFactory;
 
-        public ObservableCollection<Contact> Contacts { get; }
+        public ObservableCollection<Contact> Contacts { get; set; }
 
         private string _name = string.Empty;
-
         public string Name
         {
             get => _name;
@@ -25,7 +25,6 @@ namespace PhoneBook.ViewModels
         }
 
         private string _phone = string.Empty;
-
         public string Phone
         {
             get => _phone;
@@ -33,7 +32,6 @@ namespace PhoneBook.ViewModels
         }
 
         private Contact? _selectedContact;
-
         public Contact? SelectedContact
         {
             get => _selectedContact;
@@ -41,28 +39,26 @@ namespace PhoneBook.ViewModels
         }
 
         public ICommand AddCommand { get; }
-
         public ICommand DeleteCommand { get; }
-
         public ICommand EditContactCommand { get; }
 
         public ContactsListViewModel(
             IDialogService dialogService,
             INavigationService navigation,
-            LabContext context)
+            IDbContextFactory<LabContext> contextFactory)
         {
             _dialogService = dialogService;
-
             _navigation = navigation;
+            _contextFactory = contextFactory;
 
-            _context = context;
+            // ЛР14
+            using (var context = _contextFactory.CreateDbContext())
+            {
+                Contacts = new ObservableCollection<Contact>(
+                    context.Contacts.ToList());
+            }
 
-            Contacts = new ObservableCollection<Contact>(
-                _context.Contacts.ToList());
-
-            AddCommand = new RelayCommand(
-                AddContact,
-                CanAddContact);
+            AddCommand = new RelayCommand(AddContact, CanAddContact);
 
             DeleteCommand = new RelayCommand<Contact>(
                 DeleteContact,
@@ -75,71 +71,67 @@ namespace PhoneBook.ViewModels
 
         private void AddContact()
         {
-            if (Contacts.Any(c => c.Phone == Phone.Trim()))
+            try
             {
-                _dialogService.ShowWarning(
-                    "Контакт с таким номером уже существует!");
+                using (var context = _contextFactory.CreateDbContext())
+                {
+                    var contact = new Contact
+                    {
+                        Name = Name.Trim(),
+                        Phone = Phone.Trim()
+                    };
 
-                return;
+                    context.Contacts.Add(contact);
+
+                    context.SaveChanges();
+
+                    Contacts.Add(contact);
+                }
+
+                Name = string.Empty;
+                Phone = string.Empty;
+
+                _dialogService.ShowInfo("Контакт добавлен");
             }
-
-            var contact = new Contact
+            catch
             {
-                Name = Name.Trim(),
-                Phone = Phone.Trim()
-            };
-
-            _context.Contacts.Add(contact);
-
-            _context.SaveChanges();
-
-            Contacts.Add(contact);
-
-            _dialogService.ShowInfo(
-                $"Контакт \"{contact.Name}\" успешно добавлен.");
-
-            Name = string.Empty;
-
-            Phone = string.Empty;
+                _dialogService.ShowError("Ошибка добавления");
+            }
         }
 
         private bool CanAddContact()
         {
-            if (string.IsNullOrWhiteSpace(Name) ||
-                string.IsNullOrWhiteSpace(Phone))
-            {
-                return false;
-            }
-
-            string cleaned = Phone
-                .Trim()
-                .Replace(" ", "")
-                .Replace("-", "");
-
-            return
-                (cleaned.StartsWith("+7") &&
-                 cleaned.Length == 12 &&
-                 long.TryParse(cleaned.Substring(1), out _))
-                ||
-                (cleaned.Length == 10 &&
-                 long.TryParse(cleaned, out _));
+            return !string.IsNullOrWhiteSpace(Name)
+                   && !string.IsNullOrWhiteSpace(Phone);
         }
 
         private void DeleteContact(object? param)
         {
             if (param is Contact contact)
             {
-                if (_dialogService.ShowConfirmation(
-                    $"Удалить контакт \"{contact.Name}\"?"))
+                try
                 {
-                    _context.Contacts.Remove(contact);
+                    using (var context =
+                           _contextFactory.CreateDbContext())
+                    {
+                        var dbContact =
+                            context.Contacts.Find(contact.Id);
 
-                    _context.SaveChanges();
+                        if (dbContact != null)
+                        {
+                            context.Contacts.Remove(dbContact);
+
+                            context.SaveChanges();
+                        }
+                    }
 
                     Contacts.Remove(contact);
 
-                    _dialogService.ShowInfo(
-                        $"Контакт \"{contact.Name}\" удалён.");
+                    _dialogService.ShowInfo("Контакт удалён");
+                }
+                catch
+                {
+                    _dialogService.ShowError("Ошибка удаления");
                 }
             }
         }
